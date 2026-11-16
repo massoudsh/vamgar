@@ -38,9 +38,8 @@ def _reason(profile: ProviderProfile, decision: CreditDecision) -> str:
     return "با نمره ریسک و مدل بازپرداخت مرچنت سازگار است."
 
 
-def aggregate_offers(merchant_id: str, transactions: list[Transaction]) -> tuple[CreditDecision, list[ProviderOffer]]:
-    """Score a merchant once, then rank compatible provider offers."""
-    decision = score_merchant_from_transactions(merchant_id, transactions)
+def offers_for_decision(decision: CreditDecision) -> list[ProviderOffer]:
+    """Rank every catalog provider against an already-computed decision."""
     offers = []
     for profile in PROVIDER_PROFILES:
         eligible = (
@@ -66,7 +65,14 @@ def aggregate_offers(merchant_id: str, transactions: list[Transaction]) -> tuple
             )
         )
     offers.sort(key=lambda offer: (offer.eligible, offer.fit_score), reverse=True)
-    return decision, offers
+    return offers
+
+
+def aggregate_offers(merchant_id: str, transactions: list[Transaction]) -> tuple[CreditDecision, list[ProviderOffer]]:
+    """Score a merchant once, then rank compatible provider offers."""
+    decision = score_merchant_from_transactions(merchant_id, transactions)
+    return decision, offers_for_decision(decision)
+
 
 
 def aggregate_with_analysis(merchant_id: str, transactions: list[Transaction]):

@@ -45,31 +45,44 @@
 
           <div id="view-overview" class="view">
           <section class="metrics-grid" aria-label="شاخص‌های کلیدی">
-            <article class="metric-card"><div class="metric-head"><span>تصمیم‌های این ماه</span><span class="metric-icon mint">↗</span></div><strong>۱۲۸</strong><span class="trend positive">↑ ۱۸٪ <em>نسبت به ماه قبل</em></span></article>
-            <article class="metric-card"><div class="metric-head"><span>سقف اعتبار پیشنهادی</span><span class="metric-icon gold">▣</span></div><strong>۴.۸ <small>میلیارد</small></strong><span class="trend positive">↑ ۹٪ <em>نسبت به ماه قبل</em></span></article>
-            <article class="metric-card"><div class="metric-head"><span>میانگین نمره ریسک</span><span class="metric-icon blue">◌</span></div><strong>۰.۲۴</strong><span class="trend neutral">— <em>بدون تغییر</em></span></article>
-            <article class="metric-card"><div class="metric-head"><span>مرچنت‌های فعال</span><span class="metric-icon coral">♧</span></div><strong>۸۶</strong><span class="trend positive">↑ ۶٪ <em>در ۳۰ روز گذشته</em></span></article>
+            <article class="metric-card"><div class="metric-head"><span>مرچنت‌های نمونه</span><span class="metric-icon mint">↗</span></div><strong id="ov-merchants">—</strong><span class="trend neutral"><em>از داده دترمینیستیک داشبورد</em></span></article>
+            <article class="metric-card"><div class="metric-head"><span>سقف اعتبار اعطاشدنی</span><span class="metric-icon gold">▣</span></div><strong id="ov-total-limit">—</strong><span class="trend neutral"><em>جمع تصمیم‌های موتور</em></span></article>
+            <article class="metric-card"><div class="metric-head"><span>میانگین نمره ریسک</span><span class="metric-icon blue">◌</span></div><strong id="ov-avg-risk">—</strong><span class="trend neutral"><em>میانگین پرتفوی</em></span></article>
+            <article class="metric-card"><div class="metric-head"><span>صف بازبینی انسانی</span><span class="metric-icon coral">♧</span></div><strong id="ov-review">—</strong><span class="trend neutral"><em>خارج از تصمیم خودکار</em></span></article>
           </section>
 
           <section class="content-grid">
             <article class="panel decision-panel">
-              <div class="panel-heading"><div><span class="section-kicker">آخرین ارزیابی</span><h2>تصمیم اعتباری مرچنت</h2></div><span class="badge success">کم‌ریسک</span></div>
-              <div class="decision-merchant"><div class="merchant-avatar">ف</div><div><strong id="merchant-name">فروشگاه فرتاک</strong><span id="merchant-id">merchant-1042</span></div><span class="decision-time">۲ دقیقه پیش</span></div>
-              <div class="decision-summary"><div class="score-ring"><div><strong id="risk-score">۰.۲۱</strong><span>نمره ریسک</span></div></div><div class="recommendation"><span>سقف اعتبار پیشنهادی</span><strong id="credit-limit">۳۵۰ میلیون تومان</strong><small>مدل بازپرداخت: <b id="repayment-model">درصدی از فروش</b></small></div></div>
-              <div class="insight"><span class="insight-icon">✦</span><p><strong>تصمیم قابل اتکا است.</strong> جریان فروش پایدار است و در ۹۰ روز گذشته فقط یک دوره کسری کوتاه ثبت شده.</p></div>
+              <div class="panel-heading"><div><span class="section-kicker">نمونه پرریسک‌ترین مرچنت</span><h2>تصمیم اعتباری مرچنت</h2></div><span class="badge success" id="merchant-badge">—</span></div>
+              <div class="decision-merchant"><div class="merchant-avatar" id="merchant-avatar">و</div><div><strong id="merchant-name">—</strong><span id="merchant-id">—</span></div><span class="decision-time" id="merchant-segment">—</span></div>
+              <div class="decision-summary"><div class="score-ring" id="score-ring"><div><strong id="risk-score">—</strong><span>نمره ریسک</span></div></div><div class="recommendation"><span>سقف اعتبار پیشنهادی</span><strong id="credit-limit">—</strong><small>مدل بازپرداخت: <b id="repayment-model">—</b></small><small>بهترین مسیر: <b id="best-provider">—</b></small></div></div>
+              <div class="insight"><span class="insight-icon">✦</span><p id="decision-insight">—</p></div>
               <button class="outline-button full-width" data-view="analysis" type="button">مشاهده گزارش کامل <span>←</span></button>
             </article>
 
             <article class="panel chart-panel">
-              <div class="panel-heading"><div><span class="section-kicker">روند درآمد</span><h2>فروش و نقدینگی</h2></div><select aria-label="بازه زمانی"><option>۶ ماه اخیر</option><option>۳ ماه اخیر</option></select></div>
-              <div class="legend"><span><i class="legend-dot revenue"></i>فروش ماهانه</span><span><i class="legend-dot cash"></i>جریان نقدی</span></div>
-              <div class="chart" aria-label="نمودار روند فروش و جریان نقدی"><div class="y-labels"><span>۴۰۰م</span><span>۳۰۰م</span><span>۲۰۰م</span><span>۱۰۰م</span><span>۰</span></div><div class="chart-area"><div class="grid-lines"><i></i><i></i><i></i><i></i><i></i></div><svg viewBox="0 0 600 220" preserveAspectRatio="none" role="img" aria-label="روند صعودی فروش"><path class="area-fill" d="M0,174 C45,165 56,128 105,142 S160,115 205,130 S260,94 306,112 S365,72 410,91 S470,50 510,67 S568,24 600,34 L600,220 L0,220Z"/><path class="line cash-line" d="M0,174 C45,165 56,128 105,142 S160,115 205,130 S260,94 306,112 S365,72 410,91 S470,50 510,67 S568,24 600,34"/><path class="line revenue-line" d="M0,187 C45,176 62,160 105,169 S165,137 205,151 S263,118 306,138 S364,101 410,119 S467,79 510,96 S570,55 600,70"/></svg><div class="x-labels"><span>فروردین</span><span>اردیبهشت</span><span>خرداد</span><span>تیر</span><span>مرداد</span><span>شهریور</span></div></div></div>
+              <div class="panel-heading"><div><span class="section-kicker">روند درآمد پرتفوی</span><h2>فروش ماهانه</h2></div><span class="badge" id="chart-period">—</span></div>
+              <div class="legend"><span><i class="legend-dot revenue"></i>فروش کل ماهانه</span></div>
+              <div class="chart" id="revenue-chart" aria-label="نمودار روند فروش ماهانه پرتفوی">
+                <div class="y-labels" id="chart-y"><span>—</span></div>
+                <div class="chart-area">
+                  <div class="grid-lines"><i></i><i></i><i></i><i></i><i></i></div>
+                  <svg viewBox="0 0 600 220" preserveAspectRatio="none" role="img" aria-label="روند فروش ماهانه"><path class="area-fill" id="chart-area-path" d=""/><path class="line revenue-line" id="chart-line-path" d=""/><g id="chart-points"></g></svg>
+                  <div class="x-labels" id="chart-x"></div>
+                </div>
+              </div>
             </article>
           </section>
 
           <section class="lower-grid">
-            <article class="panel gaps-panel"><div class="panel-heading"><div><span class="section-kicker">هشدار هوشمند</span><h2>کسری نقدینگی</h2></div><button class="text-button" data-view="analysis" type="button">مشاهده همه ←</button></div><div class="gap-content"><div class="gap-visual"><div class="gap-number">۳</div><span>دوره در ۹۰ روز گذشته</span></div><div class="gap-details"><div><span>بیشترین عمق کسری</span><strong>۴۲ میلیون تومان</strong></div><div><span>میانگین مدت</span><strong>۲.۶ روز</strong></div><div><span>آخرین دوره</span><strong>۱۲ روز پیش</strong></div></div></div></article>
-            <article class="panel sources-panel"><div class="panel-heading"><div><span class="section-kicker">داده‌های متصل</span><h2>منابع تراکنش</h2></div><button class="text-button" data-view="import" type="button">مدیریت ←</button></div><ul class="source-list"><li><span class="source-logo pos">پ</span><div><strong>کارت‌خوان پارس</strong><span>آخرین همگام‌سازی: امروز، ۰۸:۴۵</span></div><span class="connected">متصل</span></li><li><span class="source-logo psp">ش</span><div><strong>تسویه شاپرک</strong><span>آخرین همگام‌سازی: دیروز، ۱۶:۲۰</span></div><span class="connected">متصل</span></li></ul></article>
+            <article class="panel gaps-panel"><div class="panel-heading"><div><span class="section-kicker">هشدار هوشمند</span><h2>کسری نقدینگی</h2></div><button class="text-button" data-view="analysis" type="button">مشاهده همه ←</button></div><div class="gap-content"><div class="gap-visual"><div class="gap-number" id="gap-days">—</div><span>روز در کسری، کل پرتفوی</span></div><div class="gap-details"><div><span>بیشترین عمق کسری</span><strong id="gap-deepest">—</strong></div><div><span>مرچنت‌های با کسری</span><strong id="gap-merchants">—</strong></div><div><span>وخیم‌ترین نمونه</span><strong id="gap-worst">—</strong></div></div></div></article>
+            <article class="panel sources-panel"><div class="panel-heading"><div><span class="section-kicker">پوشش ارائه‌دهندگان</span><h2>تطبیق با کاتالوگ</h2></div><button class="text-button" data-view="network" type="button">اکوسیستم Teal ←</button></div><ul class="source-list" id="provider-coverage"><li><span class="source-logo pos">…</span><div><strong>در حال بارگذاری</strong><span>دریافت داده نمایشی</span></div></li></ul></article>
+          </section>
+
+          <section class="panel table-panel" aria-label="مرچنت‌های نمونه">
+            <div class="panel-heading"><div><span class="section-kicker">داده نمایشی</span><h2>پرتفوی مرچنت‌ها</h2></div><button class="text-button" id="reload-portfolio" type="button">به‌روزرسانی ↻</button></div>
+            <div class="table-wrap"><table><thead><tr><th>مرچنت</th><th>دسته</th><th>فروش ماهانه</th><th>نمره ریسک</th><th>سقف اعتبار</th><th>بازپرداخت</th><th>کسری</th><th>پیشنهادها</th></tr></thead><tbody id="portfolio-rows"></tbody></table></div>
+            <p class="empty-state" id="portfolio-empty" hidden>داده نمایشی در دسترس نیست.</p>
           </section>
 
           <section class="api-notice"><span class="notice-icon">⌘</span><div><strong>داده‌های شما امن هستند</strong><p>تمام اطلاعات با API داخلی و دسترسی کنترل‌شده پردازش می‌شود.</p></div><button class="text-button" type="button">جزئیات امنیت ←</button></section>
@@ -89,7 +102,7 @@
             </section>
             <section class="network-grid">
               <article class="panel network-summary"><div class="panel-heading"><div><span class="section-kicker">تصمیم پایه</span><h2>سیگنال مشترک برای همه providerها</h2></div><span class="badge success">یک‌بار محاسبه شد</span></div><div class="signal-grid"><div><span>نمره ریسک</span><strong id="network-risk">—</strong></div><div><span>سقف امن</span><strong id="network-limit">—</strong></div><div><span>بازپرداخت</span><strong id="network-repayment">—</strong></div></div><p class="network-note" id="network-explanation">هر provider بر اساس همین سیگنال استاندارد، policy و سقف پیشنهادی خودش را اعمال می‌کند.</p></article>
-              <article class="panel provider-panel"><div class="panel-heading"><div><span class="section-kicker">مقایسه زنده</span><h2>مسیرهای اعتبار</h2></div><button class="text-button" id="refresh-network" type="button">به‌روزرسانی ↻</button></div><div id="network-providers" class="provider-cards"><p class="empty-state">در حال دریافت پیشنهادها…</p></div></article>
+              <article class="panel provider-panel"><div class="panel-heading"><div><span class="section-kicker">مقایسه زنده</span><h2>مسیرهای اعتبار</h2></div><select id="network-merchant" aria-label="انتخاب مرچنت نمونه"></select></div><div id="network-providers" class="provider-cards"><p class="empty-state">در حال دریافت پیشنهادها…</p></div></article>
             </section>
           </div>
 

@@ -154,3 +154,23 @@ def test_aggregate_offers_returns_ranked_provider_matches():
     assert any(offer["eligible"] for offer in body["offers"])
     assert all("policy_version" in offer and "estimated_fee_rate" in offer for offer in body["offers"])
     assert "reason_codes" in body["decision"]
+
+
+def test_demo_portfolio_endpoint_is_public_and_computed():
+    response = client.get("/demo/portfolio")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["merchant_count"] == 8
+    assert body["merchants"]
+    assert body["monthly_revenue"]
+    # Serving the demo must not persist anything into the decision history.
+    assert all(
+        client.get(f"/merchants/{merchant['merchant_id']}/history").json() == []
+        for merchant in body["merchants"]
+    )
+
+
+def test_demo_portfolio_size_is_clamped():
+    assert client.get("/demo/portfolio?size=0").json()["merchant_count"] == 1
+    assert client.get("/demo/portfolio?size=500").json()["merchant_count"] == 24

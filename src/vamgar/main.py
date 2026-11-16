@@ -10,6 +10,7 @@ from src.vamgar import storage
 from src.vamgar.aggregator import aggregate_offers
 from src.vamgar.auth import require_api_key
 from src.vamgar.cashflow import analyze_cash_gaps
+from src.vamgar.demo import portfolio_snapshot
 from src.vamgar.engine import score_merchant, score_merchant_from_transactions
 from src.vamgar.importers import (
     CSVImportError,
@@ -34,6 +35,16 @@ app = FastAPI(title="Vamgar", description="AI Merchant Credit & Working Capital 
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/demo/portfolio")
+def demo_portfolio(size: int = 8) -> dict:
+    """داده نمایشی دترمینیستیک داشبورد — کاملاً ساختگی و بدون نیاز به API key.
+
+    اعداد از همان موتور واقعی (cash gap + scoring + ranking) محاسبه می‌شوند،
+    اما هیچ تراکنش یا تصمیمی در تاریخچه ذخیره نمی‌شود.
+    """
+    return portfolio_snapshot(size=max(1, min(size, 24)))
 
 
 @app.post("/score", response_model=CreditDecision, dependencies=[Depends(require_api_key)])

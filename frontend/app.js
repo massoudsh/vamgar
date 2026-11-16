@@ -20,6 +20,196 @@ const formatDate = value => new Intl.DateTimeFormat('fa-IR', { dateStyle: 'mediu
 const formatDateTime = value => new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 const formatNumber = value => new Intl.NumberFormat('fa-IR').format(value);
 const formatPercent = value => persianDigits(`${(value * 100).toFixed(1)}٪`);
+const formatCompactToman = value => {
+  if (value >= 1000000000) return `${persianDigits((value / 1000000000).toFixed(1))} میلیارد`;
+  if (value >= 1000000) return `${persianDigits(Math.round(value / 1000000))} میلیون`;
+  return new Intl.NumberFormat('fa-IR').format(Math.round(value));
+};
+const REPAYMENT_LABEL = model => (model === 'fixed' ? 'اقساط ثابت' : 'درصدی از فروش');
+const SEGMENT_LABEL = {
+  stable: 'پایدار',
+  growing: 'در حال رشد',
+  seasonal: 'فصلی',
+  stressed: 'پرریسک',
+  declining: 'نزولی',
+  marketplace: 'مارکت‌پلیس',
+  micro: 'خرد',
+  new: 'سابقه کم',
+};
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function renderRevenueChart(series) {
+  const chart = $('#revenue-chart');
+  if (!series.length) return;
+  const max = Math.max(...series.map(point => point.revenue), 1);
+  const width = 600;
+  const height = 220;
+  const usable = height - 22;
+  const step = series.length > 1 ? width / (series.length - 1) : 0;
+
+  const points = series.map((point, index) => {
+    const x = series.length === 1 ? width / 2 : index * step;
+    const y = usable - (point.revenue / max) * usable + 10;
+    return { x, y };
+  });
+
+  // Smooth curve through the real values (Catmull-Rom to cubic Bezier).
+  let line = `M${points[0].x},${points[0].y}`;
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const p0 = points[index - 1] || points[index];
+    const p1 = points[index];
+    const p2 = points[index + 1];
+    const p3 = points[index + 2] || p2;
+    const c1x = p1.x + (p2.x - p0.x) / 6;
+    const c1y = p1.y + (p2.y - p0.y) / 6;
+    const c2x = p2.x - (p3.x - p1.x) / 6;
+    const c2y = p2.y - (p3.y - p1.y) / 6;
+    line += ` C${c1x},${c1y} ${c2x},${c2y} ${p2.x},${p2.y}`;
+  }
+
+  $('#chart-line-path').setAttribute('d', line);
+  $('#chart-area-path').setAttribute('d', `${line} L${width},${height} L0,${height} Z`);
+
+  const dots = $('#chart-points');
+  dots.replaceChildren();
+  points.forEach(point => {
+    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    dot.setAttribute('cx', point.x);
+    dot.setAttribute('cy', point.y);
+    dot.setAttribute('r', 3.5);
+    dot.setAttribute('fill', '#4ab27e');
+    dots.append(dot);
+  });
+
+  const yLabels = $('#chart-y');
+  yLabels.replaceChildren();
+  [1, 0.75, 0.5, 0.25, 0].forEach(fraction => {
+    yLabels.append(el('span', '', formatCompactToman(max * fraction)));
+  });
+
+  const xLabels = $('#chart-x');
+  xLabels.replaceChildren();
+  series.forEach(point => xLabels.append(el('span', '', formatMonth(point.month))));
+  chart.setAttribute('aria-label', `روند فروش ماهانه از ${formatMonth(series[0].month)} تا ${formatMonth(series[series.length - 1].month)}`);
+}
+
+const PERSIAN_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+
+function formatMonth(key) {
+  const [year, month] = key.split('-').map(Number);
+  return `${PERSIAN_MONTHS[month - 1]} ${persianDigits(String(year).slice(-2))}`;
+}
+
+const RISK_TONE = score => (score < 0.3 ? ['ok', 'کم‌ریسک'] : score < 0.6 ? ['warn', 'ریسک متوسط'] : ['bad', 'پرریسک']);
+
+function renderPortfolio(portfolio) {
+  $('#ov-merchants').textContent = formatNumber(portfolio.merchant_count);
+  $('#ov-total-limit').textContent = formatCompactToman(portfolio.total_credit_limit);
+  $('#ov-avg-risk').textContent = persianDigits(portfolio.average_risk_score.toFixed(2));
+  $('#ov-review').textContent = formatNumber(portfolio.review_queue_size);
+
+  renderRevenueChart(portfolio.monthly_revenue);
+  $('#chart-period').textContent = portfolio.monthly_revenue.length
+    ? `${formatMonth(portfolio.monthly_revenue[0].month)} تا ${formatMonth(portfolio.monthly_revenue.at(-1).month)}`
+    : '—';
+
+  // Highest-risk merchant drives the decision panel — that is the interesting case.
+  const flagged = portfolio.merchants.at(-1);
+  if (flagged) {
+    const [tone, label] = RISK_TONE(flagged.risk_score);
+    const badge = $('#merchant-badge');
+    badge.className = `badge ${tone}`;
+    badge.textContent = flagged.review_required ? 'نیازمند بازبینی' : label;
+    $('#merchant-name').textContent = flagged.name;
+    $('#merchant-id').textContent = flagged.merchant_id;
+    $('#merchant-avatar').textContent = flagged.name.trim()[0];
+    $('#merchant-segment').textContent = SEGMENT_LABEL[flagged.segment] || flagged.segment;
+    $('#risk-score').textContent = persianDigits(flagged.risk_score.toFixed(2));
+    $('#credit-limit').textContent = formatToman(flagged.credit_limit);
+    $('#repayment-model').textContent = REPAYMENT_LABEL(flagged.repayment_model);
+    $('#best-provider').textContent = flagged.best_offer
+      ? `${flagged.best_offer.provider_name} (${formatToman(flagged.best_offer.offered_credit_limit)})`
+      : 'بدون پیشنهاد';
+    $('#score-ring').style.background =
+      `radial-gradient(closest-side,#fff 74%,transparent 75% 100%),conic-gradient(${
+        flagged.risk_score < 0.3 ? 'var(--mint-strong)' : flagged.risk_score < 0.6 ? '#d6a334' : 'var(--danger)'
+      } ${Math.round(flagged.risk_score * 100)}%,#e9f0ec 0)`;
+
+    const insight = $('#decision-insight');
+    insight.replaceChildren();
+    insight.append(el('strong', '', flagged.review_required ? 'نیازمند بازبینی انسانی. ' : 'تصمیم خودکار است. '));
+    insight.append(document.createTextNode(
+      flagged.review_required
+        ? `دلایل: ${flagged.review_reasons.join('، ')}.`
+        : `${formatNumber(flagged.gap_events)} دوره کسری، ${formatNumber(flagged.total_days_in_gap)} روز در کسری، ${formatNumber(flagged.eligible_providers)} ارائه‌دهنده مناسب.`,
+    ));
+  }
+
+  $('#gap-days').textContent = formatNumber(portfolio.total_days_in_gap);
+  $('#gap-deepest').textContent = formatToman(portfolio.deepest_gap);
+  const withGaps = portfolio.merchants.filter(merchant => merchant.gap_events > 0);
+  $('#gap-merchants').textContent = `${formatNumber(withGaps.length)} از ${formatNumber(portfolio.merchant_count)}`;
+  $('#gap-worst').textContent = flagged ? flagged.name : '—';
+
+  const coverage = $('#provider-coverage');
+  coverage.replaceChildren();
+  portfolio.provider_coverage.forEach((provider, index) => {
+    const item = document.createElement('li');
+    const logo = el('span', `source-logo ${index % 2 ? 'psp' : 'pos'}`, provider.provider_name.trim()[0]);
+    const body = document.createElement('div');
+    body.append(el('strong', '', provider.provider_name));
+    body.append(el('span', '', `${formatNumber(provider.eligible_merchants)} از ${formatNumber(portfolio.merchant_count)} مرچنت واجد شرایط`));
+    const share = Math.round((provider.eligible_merchants / portfolio.merchant_count) * 100);
+    item.append(logo, body, el('span', 'connected', `${persianDigits(share)}٪`));
+    coverage.append(item);
+  });
+
+  const rows = $('#portfolio-rows');
+  rows.replaceChildren();
+  portfolio.merchants.forEach(merchant => {
+    const row = document.createElement('tr');
+    const nameCell = document.createElement('td');
+    nameCell.append(el('strong', '', merchant.name));
+    nameCell.append(el('span', 'muted', ` ${merchant.merchant_id}`));
+    row.append(nameCell);
+    addCell(row, SEGMENT_LABEL[merchant.segment] || merchant.segment);
+    addCell(row, formatToman(merchant.monthly_revenue_avg));
+    const riskCell = addCell(row, `${persianDigits(merchant.risk_score.toFixed(2))} `);
+    const [tone, label] = RISK_TONE(merchant.risk_score);
+    riskCell.append(el('span', `chip ${merchant.review_required ? 'warn' : tone}`, merchant.review_required ? 'بازبینی' : label));
+    addCell(row, formatToman(merchant.credit_limit));
+    addCell(row, REPAYMENT_LABEL(merchant.repayment_model));
+    addCell(row, merchant.gap_events ? `${formatNumber(merchant.gap_events)} دوره / ${formatNumber(merchant.total_days_in_gap)} روز` : 'ندارد');
+    addCell(row, `${formatNumber(merchant.eligible_providers)} ارائه‌دهنده`);
+    rows.append(row);
+  });
+  $('#portfolio-empty').hidden = portfolio.merchants.length > 0;
+  $('.table-wrap', rows.closest('.table-panel')).hidden = portfolio.merchants.length === 0;
+}
+
+async function loadPortfolio() {
+  const rows = $('#portfolio-rows');
+  try {
+    const portfolio = await apiRequest('/demo/portfolio');
+    demoSnapshots = portfolio;
+    renderPortfolio(portfolio);
+  } catch (error) {
+    rows.replaceChildren();
+    const message = $('#portfolio-empty');
+    message.hidden = false;
+    message.textContent = `داده نمایشی در دسترس نیست: ${error.message}`;
+    $('.table-wrap', rows.closest('.table-panel')).hidden = true;
+  }
+}
+
+$('#reload-portfolio').addEventListener('click', loadPortfolio);
+
 function selectView(view) {
   if (view === 'import') { openImportModal(); return; }
   $$('.nav-item').forEach(item => item.classList.toggle('active', item.dataset.view === view));
@@ -29,6 +219,8 @@ function selectView(view) {
   $('.page-heading .muted').textContent = subtitle;
   if (view === 'network') loadNetworkOverview();
 }
+
+let demoSnapshots = null;
 
 async function apiRequest(path, { apiKey, body } = {}) {
   const headers = {};
@@ -68,60 +260,80 @@ const DEMO_TRANSACTIONS = [
   { timestamp: '2026-09-03T10:00:00', amount: -4000000, source: 'psp' },
 ];
 
-async function loadNetworkOverview() {
+function demoMerchantOptions() {
+  return (demoSnapshots?.merchants || []).map(merchant => merchant.merchant_id);
+}
+
+function renderProviderCards(offers) {
   const list = $('#network-providers');
   list.replaceChildren();
-  const loading = document.createElement('p');
-  loading.className = 'empty-state';
-  loading.textContent = 'در حال دریافت پیشنهادها…';
-  list.append(loading);
+  offers.forEach((offer, index) => {
+    const card = document.createElement('div');
+    card.className = `provider-card ${offer.eligible ? 'provider-match' : 'provider-muted'}`;
+    const identity = document.createElement('div');
+    identity.className = 'provider-identity';
+    const rank = el('span', 'provider-rank', persianDigits(String(index + 1).padStart(2, '0')));
+    const name = el('strong', '', offer.provider_name);
+    identity.append(rank, name);
+    const details = document.createElement('div');
+    details.className = 'provider-details';
+    const amount = el('strong', '', offer.eligible ? formatToman(offer.offered_credit_limit) : '—');
+    const reason = el('span', '', offer.eligible
+      ? `تناسب ${persianDigits(Math.round(offer.fit_score * 100))}٪ · ${REPAYMENT_LABEL(offer.repayment_model)} · کارمزد ${formatPercent(offer.estimated_fee_rate)} · پاسخ ${formatNumber(offer.decision_sla_hours)} ساعت`
+      : offer.reason);
+    details.append(amount, reason);
+    const status = el('span', `provider-status ${offer.eligible ? 'match' : 'no-match'}`, offer.eligible ? 'مناسب' : 'نامتناسب');
+    card.append(identity, details, status);
+    list.append(card);
+  });
+}
+
+async function loadNetworkOverview() {
+  const list = $('#network-providers');
+  list.replaceChildren(el('p', 'empty-state', 'در حال دریافت پیشنهادها…'));
   try {
-    const result = await apiRequest('/aggregate/offers', { body: { merchant_id: 'merchant-1042', transactions: DEMO_TRANSACTIONS.map(item => ({ ...item, merchant_id: 'merchant-1042' })) } });
+    if (!demoSnapshots) {
+      demoSnapshots = await apiRequest('/demo/portfolio');
+      renderPortfolio(demoSnapshots);
+    }
+    const selector = $('#network-merchant');
+    const merchantId = selector.value || demoSnapshots.merchants.at(-1)?.merchant_id;
+    if (!selector.options.length) {
+      demoSnapshots.merchants.forEach(merchant => {
+        const option = document.createElement('option');
+        option.value = merchant.merchant_id;
+        option.textContent = `${merchant.name} — ${SEGMENT_LABEL[merchant.segment] || merchant.segment}`;
+        selector.append(option);
+      });
+      selector.value = merchantId;
+    }
+
+    const transactions = demoTransactionsFor(merchantId);
+    const result = await apiRequest('/aggregate/offers', {
+      body: { merchant_id: merchantId, transactions },
+    });
     const { decision, offers } = result;
     $('#network-risk').textContent = persianDigits(Number(decision.risk_score).toFixed(2));
     $('#network-limit').textContent = formatToman(decision.recommended_credit_limit);
-    $('#network-repayment').textContent = decision.repayment_model === 'fixed' ? 'اقساط ثابت' : 'درصدی از فروش';
+    $('#network-repayment').textContent = REPAYMENT_LABEL(decision.repayment_model);
     $('#network-explanation').textContent = decision.review_required
       ? `نیازمند بازبینی انسانی: ${decision.review_reasons.join('، ')}`
       : `دلایل تصمیم: ${decision.reason_codes.join('، ')}`;
     $('#network-match-count').textContent = formatNumber(offers.filter(offer => offer.eligible).length);
-    list.replaceChildren();
-    offers.forEach((offer, index) => {
-      const card = document.createElement('div');
-      card.className = `provider-card ${offer.eligible ? 'provider-match' : 'provider-muted'}`;
-      const identity = document.createElement('div');
-      identity.className = 'provider-identity';
-      const rank = document.createElement('span');
-      rank.className = 'provider-rank';
-      rank.textContent = persianDigits(String(index + 1).padStart(2, '0'));
-      const name = document.createElement('strong');
-      name.textContent = offer.provider_name;
-      identity.append(rank, name);
-      const details = document.createElement('div');
-      details.className = 'provider-details';
-      const amount = document.createElement('strong');
-      amount.textContent = offer.eligible ? formatToman(offer.offered_credit_limit) : '—';
-      const reason = document.createElement('span');
-      reason.textContent = offer.eligible
-        ? `تناسب ${persianDigits(Math.round(offer.fit_score * 100))}٪ · ${offer.repayment_model === 'fixed' ? 'اقساط ثابت' : 'درصدی از فروش'} · کارمزد ${formatPercent(offer.estimated_fee_rate)} · پاسخ ${formatNumber(offer.decision_sla_hours)} ساعت`
-        : offer.reason;
-      details.append(amount, reason);
-      const status = document.createElement('span');
-      status.className = `provider-status ${offer.eligible ? 'match' : 'no-match'}`;
-      status.textContent = offer.eligible ? 'مناسب' : 'نامتناسب';
-      card.append(identity, details, status);
-      list.append(card);
-    });
+    renderProviderCards(offers);
   } catch (error) {
-    list.replaceChildren();
-    const message = document.createElement('p');
-    message.className = 'empty-state';
-    message.textContent = error.message;
-    list.append(message);
+    list.replaceChildren(el('p', 'empty-state', error.message));
   }
 }
 
-$('#refresh-network').addEventListener('click', loadNetworkOverview);
+function demoTransactionsFor(merchantId) {
+  // The API regenerates the same deterministic series, so the Teal view can
+  // reuse the scored merchant instead of inventing a second dataset.
+  return (demoSnapshots?.transactions?.[merchantId] || DEMO_TRANSACTIONS)
+    .map(item => ({ ...item, merchant_id: merchantId }));
+}
+
+$('#network-merchant').addEventListener('change', loadNetworkOverview);
 
 $('#analysis-form').addEventListener('submit', event => {
   event.preventDefault();
@@ -238,3 +450,5 @@ $('#score-form').addEventListener('submit', async event => {
 });
 
 fetch('/health').then(response => { if (!response.ok) throw new Error(); }).catch(() => { $('.status-dot span').textContent = 'اتصال نیاز به بررسی دارد'; $('.status-dot i').style.background = '#e5ad4c'; });
+
+loadPortfolio();
