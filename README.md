@@ -90,6 +90,34 @@ uvicorn src.vamgar.main:app --reload
 - **مسیر review عملیاتی:** ریسک بالا یا سابقه محدود به بازبینی انسانی علامت می‌خورد و از تصمیم خودکار جدا می‌شود.
 
 
+## اجرا با Docker
+
+```bash
+docker build -t vamgar:local .
+docker run -d --name vamgar -p 8000:8000 \
+  -e VAMGAR_API_KEYS=your-long-random-key \
+  -v vamgar-data:/data \
+  vamgar:local
+```
+
+یا با Compose (کلید را در `.env` کنار `docker-compose.yml` بگذار):
+
+```bash
+echo "VAMGAR_API_KEYS=$(openssl rand -hex 32)" > .env
+docker compose up -d --build
+```
+
+سپس:
+- داشبورد: `http://localhost:8000/app/`
+- health: `http://localhost:8000/health`
+- مستندات API: `http://localhost:8000/docs`
+
+نکته‌ها:
+- ایمیج با Gunicorn + Uvicorn و **یک worker** اجرا می‌شود، چون SQLite فرض می‌کند فقط یک نویسنده دارد. برای scale افقی اول به PostgreSQL مهاجرت کن.
+- دیتابیس روی volume `/data` است (`VAMGAR_DB_PATH=/data/vamgar.db`) و با حذف container از بین نمی‌رود.
+- container با کاربر غیر-root (`uid 10001`) اجرا می‌شود و `HEALTHCHECK` روی `/health` تنظیم شده است.
+- اگر `.env` نسازی، Compose به‌خاطر `${VAMGAR_API_KEYS:?...}` با خطا متوقف می‌شود — این عمدی است تا سرویس بدون احراز هویت بالا نیاید.
+
 ## وضعیت
 
 🚧 هسته امتیازدهی، تحلیل cash gap واقعی، import CSV/xlsx، persistence سبک و احراز هویت پایه پیاده‌سازی و تست شده‌اند. باقی‌مانده backlog (اتصال زنده API کارت‌خوان/PSP/مارکت‌پلیس، چندمستأجری کامل) در Issueهای باز پروژه پیگیری می‌شود.

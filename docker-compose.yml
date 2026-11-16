@@ -1,0 +1,27 @@
+services:
+  vamgar:
+    build: .
+    image: vamgar:local
+    container_name: vamgar
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      # Required in production: every endpoint except /health is open without it.
+      VAMGAR_API_KEYS: ${VAMGAR_API_KEYS:?set VAMGAR_API_KEYS in .env}
+      VAMGAR_DB_PATH: /data/vamgar.db
+    volumes:
+      - vamgar-data:/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  vamgar-data:
