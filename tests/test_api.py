@@ -174,3 +174,77 @@ def test_demo_portfolio_endpoint_is_public_and_computed():
 def test_demo_portfolio_size_is_clamped():
     assert client.get("/demo/portfolio?size=0").json()["merchant_count"] == 1
     assert client.get("/demo/portfolio?size=500").json()["merchant_count"] == 24
+
+
+def _demo_batch(merchant_id: str = "merchant-1042") -> dict:
+    return {
+        "merchant_id": merchant_id,
+        "transactions": [
+            {"merchant_id": merchant_id, "timestamp": "2026-09-01T10:00:00", "amount": 12_000_000, "source": "pos"},
+            {"merchant_id": merchant_id, "timestamp": "2026-09-02T10:00:00", "amount": 15_000_000, "source": "marketplace"},
+            {"merchant_id": merchant_id, "timestamp": "2026-09-03T10:00:00", "amount": -4_000_000, "source": "psp"},
+            {"merchant_id": merchant_id, "timestamp": "2026-09-10T10:00:00", "amount": 9_000_000, "source": "pos"},
+        ],
+    }
+
+
+def test_repayment_tiers_returns_three_ranked_tiers():
+    response = client.post("/repayment/tiers", json=_demo_batch())
+
+    assert response.status_code == 200
+    body = response.json()
+    assert [tier["tier"] for tier in body["tiers"]] == ["conservative", "recommended", "stretch"]
+    assert body["recommended_tier"] in {"conservative", "recommended", "stretch", "none"}
+    assert body["affordable_principal"] >= 0
+    assert body["plan"]["total_repayment"] >= body["plan"]["principal"]
+    assert len(body["early_settlement"]) == 3
+
+
+def test_repayment_plan_returns_schedule_with_affordability():
+    payload = {**_demo_batch(), "amount": 30_000_000, "term_days": 60}
+    response = client.post("/repayment/plan", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["plan"]["principal"] == 30_000_000
+    assert body["plan"]["instalments"]
+    assert body["affordability"]["affordable"] in {True, False}
+    assert "dscr" in body["affordability"]
+
+
+def test_repayment_plan_blocks_impossible_amount():
+    payload = {**_demo_batch(), "amount": 9_000_000_000, "term_days": 7}
+    body = client.post("/repayment/plan", json=payload).json()
+
+    assert body["affordability"]["affordable"] is False
+    assert body["affordability"]["blocking_reasons"]
+
+
+def test_advance_projection_endpoint():
+    payload = {
+        **_demo_batch(),
+        "advance": {
+            "merchant_id": "merchant-1042",
+            "principal": 40_000_000,
+            "fee_rate": 0.045,
+            "repaid_to_date": 10_000_000,
+            "started_on": "2026-08-15",
+            "term_days": 90,
+            "repayment_model": "fixed",
+        },
+    }
+    response = client.post("/advances/project", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["outstanding"] == round(40_000_000 * 1.045 - 10_000_000, 2)
+    assert isinstance(body["signals"], list)
+    assert body["expected_completion"] > "2026-08-15"
+
+
+def test_dashboard_exposes_repayment_plan_view():
+    page = client.get("/app/").text
+
+    for marker in ('id="view-plan"', 'id="plan-form"', 'id="plan-tiers"', 'id="plan-rows"',
+                   'id="settle-rows"', 'id="monitor-signals"', 'data-view="plan"'):
+        assert marker in page

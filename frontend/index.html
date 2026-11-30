@@ -20,6 +20,7 @@
           <button class="nav-item" data-view="import"><span class="nav-icon">↥</span>ورود داده</button>
           <button class="nav-item" data-view="history"><span class="nav-icon">◷</span>تاریخچه تصمیم‌ها</button>
           <button class="nav-item" data-view="network"><span class="nav-icon">◎</span>اکوسیستم Teal</button>
+          <button class="nav-item" data-view="plan"><span class="nav-icon">₪</span>طرح بازپرداخت</button>
         </nav>
         <div class="sidebar-footer">
           <div class="status-dot"><i></i><span>سرویس فعال است</span></div>
@@ -104,6 +105,45 @@
               <article class="panel network-summary"><div class="panel-heading"><div><span class="section-kicker">تصمیم پایه</span><h2>سیگنال مشترک برای همه providerها</h2></div><span class="badge success">یک‌بار محاسبه شد</span></div><div class="signal-grid"><div><span>نمره ریسک</span><strong id="network-risk">—</strong></div><div><span>سقف امن</span><strong id="network-limit">—</strong></div><div><span>بازپرداخت</span><strong id="network-repayment">—</strong></div></div><p class="network-note" id="network-explanation">هر provider بر اساس همین سیگنال استاندارد، policy و سقف پیشنهادی خودش را اعمال می‌کند.</p></article>
               <article class="panel provider-panel"><div class="panel-heading"><div><span class="section-kicker">مقایسه زنده</span><h2>مسیرهای اعتبار</h2></div><select id="network-merchant" aria-label="انتخاب مرچنت نمونه"></select></div><div id="network-providers" class="provider-cards"><p class="empty-state">در حال دریافت پیشنهادها…</p></div></article>
             </section>
+          </div>
+
+          <div id="view-plan" class="view" hidden>
+            <form class="panel query-form" id="plan-form">
+              <div class="panel-heading"><div><span class="section-kicker">طرح بازپرداخت</span><h2>اقساط، توان بازپرداخت و پایش</h2></div></div>
+              <div class="form-row">
+                <label>مرچنت نمونه<select name="merchant_id" id="plan-merchant"></select></label>
+                <label>مدت (روز)<select name="term_days"><option value="30">۳۰</option><option value="60">۶۰</option><option value="90" selected>۹۰</option><option value="120">۱۲۰</option><option value="180">۱۸۰</option></select></label>
+              </div>
+              <div class="form-row">
+                <label>مبلغ درخواستی (تومان — خالی = سقف پیشنهادی موتور)<input name="amount" inputmode="numeric" placeholder="اختیاری" /></label>
+                <label>کلید API<input name="api_key" type="password" placeholder="در صورت فعال بودن احراز هویت" autocomplete="off" /></label>
+              </div>
+              <div class="form-actions"><button class="primary-button" type="submit">محاسبه طرح</button><span class="form-status" aria-live="polite"></span></div>
+            </form>
+
+            <div id="plan-result" hidden>
+              <section class="metrics-grid" id="plan-tiers" aria-label="سطوح پیشنهادی"></section>
+              <section class="content-grid">
+                <article class="panel">
+                  <div class="panel-heading"><div><span class="section-kicker">طرح منتخب</span><h2 id="plan-headline">—</h2></div><span class="badge" id="plan-badge">—</span></div>
+                  <div class="signal-grid" id="plan-signals"></div>
+                  <p class="network-note" id="plan-notes"></p>
+                </article>
+                <article class="panel">
+                  <div class="panel-heading"><div><span class="section-kicker">پایش وصول</span><h2>اعتبار فعال نمونه</h2></div><span class="badge" id="monitor-badge">—</span></div>
+                  <div class="signal-grid" id="monitor-signals"></div>
+                  <p class="network-note" id="monitor-notes"></p>
+                </article>
+              </section>
+              <article class="panel table-panel">
+                <div class="panel-heading"><div><span class="section-kicker">زمان‌بندی</span><h2>اقساط و وصول</h2></div></div>
+                <div class="table-wrap"><table><thead><tr><th>سررسید</th><th>مبلغ قسط</th><th>جمع تا این قسط</th><th>نرخ وصول</th></tr></thead><tbody id="plan-rows"></tbody></table></div>
+              </article>
+              <article class="panel table-panel">
+                <div class="panel-heading"><div><span class="section-kicker">تسویه زودتر از موعد</span><h2>صرفه‌جویی در کارمزد</h2></div></div>
+                <div class="table-wrap"><table><thead><tr><th>پس از</th><th>مانده اصل</th><th>کارمزد پرداخت‌نشده</th><th>مبلغ تسویه</th><th>صرفه‌جویی</th></tr></thead><tbody id="settle-rows"></tbody></table></div>
+              </article>
+            </div>
           </div>
 
           <div id="view-analysis" class="view" hidden>

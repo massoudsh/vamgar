@@ -1,6 +1,7 @@
 """Vamgar API and dashboard."""
 
 import hashlib
+from datetime import date
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
@@ -12,6 +13,15 @@ from src.vamgar.auth import require_api_key
 from src.vamgar.cashflow import analyze_cash_gaps
 from src.vamgar.demo import portfolio_snapshot
 from src.vamgar.engine import score_merchant, score_merchant_from_transactions
+from src.vamgar.repayment import (
+    average_daily_revenue,
+    build_repayment_plan,
+    build_tiers,
+    check_affordability,
+    early_settlement_options,
+    project_advance_from_request,
+    resolve_provider,
+)
 from src.vamgar.importers import (
     CSVImportError,
     XLSXImportError,
@@ -19,6 +29,8 @@ from src.vamgar.importers import (
     parse_xlsx_transactions,
 )
 from src.vamgar.schemas import (
+    AdvanceProjection,
+    AdvanceProjectionRequest,
     CashGapAnalysis,
     CreditDecision,
     CreditDecisionRecord,
@@ -26,6 +38,10 @@ from src.vamgar.schemas import (
     MerchantSalesSummary,
     MerchantTransactionBatch,
     AggregatedCreditResponse,
+    RepaymentPlan,
+    RepaymentPlanRequest,
+    RepaymentPlanResponse,
+    TieredPlanResponse,
     TransactionSource,
 )
 
@@ -95,6 +111,70 @@ def aggregate_credit_offers(batch: MerchantTransactionBatch) -> AggregatedCredit
         },
     )
     return AggregatedCreditResponse(decision=decision, offers=offers)
+
+
+@app.post("/repayment/tiers", response_model=TieredPlanResponse, dependencies=[Depends(require_api_key)])
+def repayment_tiers(
+    batch: MerchantTransactionBatch,
+    provider_id: str | None = None,
+    term_days: int = 90,
+    start_date: date | None = None,
+) -> TieredPlanResponse:
+    """سه سطح پیشنهادی سقف اعتبار با ارزیابی توان بازپرداخت و طرح منتخب."""
+    return build_tiers(
+        batch,
+        provider_id=provider_id,
+        term_days=max(7, min(term_days, 730)),
+        start_date=start_date,
+    )
+
+
+@app.post(
+    "/repayment/plan",
+    response_model=RepaymentPlanResponse,
+    dependencies=[Depends(require_api_key)],
+)
+def repayment_plan(payload: RepaymentPlanRequest) -> RepaymentPlanResponse:
+    """طرح بازپرداخت مشخص برای مبلغ و مدت درخواستی (اقساط ثابت یا درصدی از فروش)."""
+    decision = score_merchant_from_transactions(payload.merchant_id, payload.transactions)
+    provider = resolve_provider(decision, payload.provider_id)
+    fee_rate = provider.estimated_fee_rate if provider else 0.045
+    amount = payload.amount if payload.amount is not None else decision.recommended_credit_limit
+    start = payload.start_date or max(tx.timestamp.date() for tx in payload.transactions)
+    storage.save_decision(
+        decision,
+        source_endpoint="/repayment/plan",
+        input_payload={
+            "merchant_id": payload.merchant_id,
+            "transaction_count": len(payload.transactions),
+            "amount": amount,
+            "term_days": payload.term_days,
+        },
+    )
+    plan = build_repayment_plan(
+        payload.merchant_id,
+        amount,
+        fee_rate,
+        payload.term_days,
+        decision.repayment_model,
+        average_daily_revenue(payload.transactions),
+        start,
+    )
+    return RepaymentPlanResponse(
+        plan=plan,
+        affordability=check_affordability(plan, payload.transactions),
+        early_settlement=early_settlement_options(plan),
+    )
+
+
+@app.post(
+    "/advances/project",
+    response_model=AdvanceProjection,
+    dependencies=[Depends(require_api_key)],
+)
+def project_active_advance(payload: AdvanceProjectionRequest) -> AdvanceProjection:
+    """پیش‌بینی زمان اتمام یک اعتبار فعال و هشدار زودهنگام وصول."""
+    return project_advance_from_request(payload)
 
 
 @app.post("/cashflow/analyze", response_model=CashGapAnalysis, dependencies=[Depends(require_api_key)])

@@ -15,6 +15,7 @@ const VIEW_TEXT = {
   analysis: ['تحلیل نقدینگی', 'دوره‌های کسری نقدینگی را از روی تراکنش‌های خام مرچنت بررسی کنید.'],
   history: ['تاریخچه تصمیم‌ها', 'تصمیم‌های اعتباری ثبت‌شده برای هر مرچنت را مرور کنید.'],
   network: ['اکوسیستم Teal', 'یک موتور تصمیم‌گیری، چند مسیر شفاف برای تأمین اعتبار.'],
+  plan: ['طرح بازپرداخت', 'اقساط، کارمزد، توان بازپرداخت و پایش وصول را پیش از اعطا ببینید.'],
 };
 const formatDate = value => new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium' }).format(new Date(value));
 const formatDateTime = value => new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
@@ -218,6 +219,7 @@ function selectView(view) {
   $('.page-heading h1').textContent = title;
   $('.page-heading .muted').textContent = subtitle;
   if (view === 'network') loadNetworkOverview();
+  if (view === 'plan') loadPlan();
 }
 
 let demoSnapshots = null;
@@ -334,6 +336,186 @@ function demoTransactionsFor(merchantId) {
 }
 
 $('#network-merchant').addEventListener('change', loadNetworkOverview);
+
+const TIER_LABEL = { conservative: 'محتاطانه', recommended: 'پیشنهادی', stretch: 'حداکثری' };
+
+function fillMerchantSelect(select, merchants, preferredId) {
+  if (select.options.length) return;
+  merchants.forEach(merchant => {
+    const option = document.createElement('option');
+    option.value = merchant.merchant_id;
+    option.textContent = `${merchant.name} — ${SEGMENT_LABEL[merchant.segment] || merchant.segment}`;
+    select.append(option);
+  });
+  if (preferredId) select.value = preferredId;
+}
+
+function signalCards(container, entries) {
+  container.replaceChildren();
+  entries.forEach(([label, value]) => {
+    const card = document.createElement('div');
+    card.append(el('span', '', label), el('strong', '', value));
+    container.append(card);
+  });
+}
+
+function renderTiers(tiers, chosen) {
+  const grid = $('#plan-tiers');
+  grid.replaceChildren();
+  tiers.forEach((tier, index) => {
+    const card = document.createElement('article');
+    card.className = 'metric-card';
+    const head = el('div', 'metric-head');
+    const title = el('span', '', `${TIER_LABEL[tier.tier] || tier.tier}${tier.tier === chosen ? ' · منتخب' : ''}`);
+    const icon = el('span', `metric-icon ${['mint', 'gold', 'blue'][index % 3]}`, '₪');
+    head.append(title, icon);
+    const amount = el('strong', '', formatCompactToman(tier.principal));
+    const badge = el('span', `chip ${tier.affordable ? 'ok' : 'bad'}`, tier.affordable ? 'قابل بازپرداخت' : 'خارج از توان');
+    const meta = el('span', 'trend neutral', `DSCR ${persianDigits(tier.dscr.toFixed(2))} · کارمزد ${formatToman(tier.total_fee)}`);
+    card.append(head, amount, badge, meta);
+    grid.append(card);
+  });
+}
+
+function renderPlan(plan, affordability) {
+  const model = REPAYMENT_LABEL(plan.repayment_model);
+  $('#plan-headline').textContent = `${formatToman(plan.principal)} · ${model}`;
+  const badge = $('#plan-badge');
+  badge.className = `badge ${affordability.affordable ? 'success' : 'bad'}`;
+  badge.textContent = affordability.affordable ? 'قابل بازپرداخت' : 'نیازمند بازنگری';
+
+  signalCards($('#plan-signals'), [
+    ['کل بازپرداخت', formatToman(plan.total_repayment)],
+    ['کارمزد کل', formatToman(plan.total_fee)],
+    ['APR تقریبی', formatPercent(plan.effective_apr)],
+    ['مدت', `${formatNumber(plan.term_days)} روز`],
+    ['DSCR', persianDigits(affordability.dscr.toFixed(2))],
+    ['روز کسری اضافه', formatNumber(affordability.extra_gap_days)],
+  ]);
+
+  const notes = [];
+  if (plan.holdback_rate !== null && plan.holdback_rate !== undefined) {
+    notes.push(`نرخ وصول: ${formatPercent(plan.holdback_rate)} از فروش روزانه`);
+  }
+  notes.push(`اتمام پیش‌بینی‌شده: ${formatDate(plan.projected_completion)}`);
+  if (affordability.blocking_reasons.length) notes.push(`مانع: ${affordability.blocking_reasons.join('، ')}`);
+  if (affordability.warnings.length) notes.push(`هشدار: ${affordability.warnings.join('، ')}`);
+  $('#plan-notes').textContent = notes.join(' · ');
+
+  const rows = $('#plan-rows');
+  rows.replaceChildren();
+  plan.instalments.forEach(instalment => {
+    const row = document.createElement('tr');
+    addCell(row, formatDate(instalment.due_date));
+    addCell(row, formatToman(instalment.amount));
+    addCell(row, formatToman(instalment.cumulative));
+    addCell(row, instalment.revenue_share_rate ? formatPercent(instalment.revenue_share_rate) : 'قسط ثابت');
+    rows.append(row);
+  });
+}
+
+function renderSettlement(options, plan) {
+  const rows = $('#settle-rows');
+  rows.replaceChildren();
+  options.forEach(option => {
+    const row = document.createElement('tr');
+    addCell(row, `${formatNumber(option.settle_after_days)} روز (${formatPercent(option.settle_after_days / plan.term_days)})`);
+    addCell(row, formatToman(option.remaining_principal));
+    addCell(row, formatToman(option.unearned_fee));
+    addCell(row, formatToman(option.settlement_amount));
+    const savings = addCell(row, '');
+    savings.append(el('span', 'chip ok', formatToman(option.savings)));
+    rows.append(row);
+  });
+}
+
+function renderMonitoring(projection) {
+  const badge = $('#monitor-badge');
+  badge.className = `badge ${projection.at_risk ? 'bad' : 'success'}`;
+  badge.textContent = projection.at_risk ? 'در معرض ریسک' : 'طبق برنامه';
+  signalCards($('#monitor-signals'), [
+    ['مانده', formatToman(projection.outstanding)],
+    ['وصول‌شده', formatToman(projection.collected_to_date)],
+    ['اتمام مورد انتظار', formatDate(projection.expected_completion)],
+    ['اتمام پیش‌بینی‌شده', projection.projected_completion ? formatDate(projection.projected_completion) : '—'],
+    ['انحراف', `${formatNumber(projection.days_off_schedule)} روز`],
+    ['روند فروش', formatPercent(projection.revenue_trend)],
+  ]);
+  $('#monitor-notes').textContent = projection.signals.length
+    ? `سیگنال‌ها: ${projection.signals.join('، ')}`
+    : 'سیگنال نگران‌کننده‌ای دیده نشد.';
+}
+
+async function loadPlan() {
+  const form = $('#plan-form');
+  const select = $('#plan-merchant');
+  try {
+    if (!demoSnapshots) {
+      demoSnapshots = await apiRequest('/demo/portfolio');
+      renderPortfolio(demoSnapshots);
+    }
+    const merchants = demoSnapshots.merchants;
+    fillMerchantSelect(select, merchants, select.value || merchants[0]?.merchant_id);
+    const data = new FormData(form);
+    const merchantId = select.value;
+    const termDays = Number(data.get('term_days'));
+    const transactions = demoTransactionsFor(merchantId);
+    const apiKey = data.get('api_key');
+    const amountRaw = (data.get('amount') || '').replace(/[^0-9]/g, '');
+
+    const tiered = await apiRequest(`/repayment/tiers?term_days=${termDays}`, {
+      apiKey,
+      body: { merchant_id: merchantId, transactions },
+    });
+
+    let plan = tiered.plan;
+    let affordability = tiered.affordability;
+    let settlement = tiered.early_settlement;
+    if (amountRaw) {
+      const custom = await apiRequest('/repayment/plan', {
+        apiKey,
+        body: { merchant_id: merchantId, transactions, amount: Number(amountRaw), term_days: termDays },
+      });
+      plan = custom.plan;
+      affordability = custom.affordability;
+      settlement = custom.early_settlement;
+    }
+
+    renderTiers(tiered.tiers, tiered.recommended_tier);
+    renderPlan(plan, affordability);
+    renderSettlement(settlement, plan);
+
+    const dates = transactions.map(item => item.timestamp).sort();
+    const observationEnd = dates.at(-1).slice(0, 10);
+    const startedOn = new Date(observationEnd);
+    startedOn.setDate(startedOn.getDate() - 30);
+    const advance = {
+      merchant_id: merchantId,
+      principal: plan.principal,
+      fee_rate: plan.fee_rate,
+      repaid_to_date: plan.total_repayment * 0.4,
+      started_on: startedOn.toISOString().slice(0, 10),
+      term_days: plan.term_days,
+      repayment_model: plan.repayment_model,
+      holdback_rate: plan.holdback_rate,
+    };
+    const projection = await apiRequest('/advances/project', {
+      apiKey,
+      body: { merchant_id: merchantId, transactions, advance, today: observationEnd },
+    });
+    renderMonitoring(projection);
+    $('#plan-result').hidden = false;
+    setStatus(form, tiered.recommended_tier === 'none' ? 'هیچ سطحی قابل بازپرداخت نیست؛ دلایل را ببینید.' : 'طرح محاسبه شد.', tiered.recommended_tier !== 'none');
+  } catch (error) {
+    setStatus(form, error.message);
+  }
+}
+
+$('#plan-form').addEventListener('submit', event => {
+  event.preventDefault();
+  loadPlan();
+});
+
 
 $('#analysis-form').addEventListener('submit', event => {
   event.preventDefault();

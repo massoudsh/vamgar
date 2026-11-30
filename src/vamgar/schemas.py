@@ -133,3 +133,134 @@ class CreditDecisionRecord(CreditDecision):
     source_endpoint: str | None = None
     input_hash: str | None = None
     engine_version: str | None = None
+
+
+class PlanInstalment(BaseModel):
+    """یک قسط/دوره وصول در طرح بازپرداخت."""
+
+    due_date: date
+    amount: float = Field(..., ge=0)
+    cumulative: float = Field(..., ge=0)
+    revenue_share_rate: float | None = Field(default=None, ge=0, le=1)
+
+
+class RepaymentPlan(BaseModel):
+    """طرح بازپرداخت مشخص: مبلغ، کارمزد، نرخ وصول و زمان اتمام."""
+
+    merchant_id: str
+    principal: float = Field(..., ge=0)
+    repayment_model: str
+    term_days: int = Field(..., ge=1)
+    fee_rate: float = Field(..., ge=0)
+    total_repayment: float = Field(..., ge=0)
+    total_fee: float = Field(..., ge=0)
+    effective_apr: float = Field(..., ge=0, description="APR تقریبی سالانه")
+    holdback_rate: float | None = Field(default=None, ge=0, le=1)
+    projected_completion: date
+    instalments: list[PlanInstalment]
+
+
+class EarlySettlementOption(BaseModel):
+    """تسویه زودتر از موعد و صرفه‌جویی کارمزد پرداخت‌نشده."""
+
+    settle_after_days: int = Field(..., ge=0)
+    remaining_principal: float = Field(..., ge=0)
+    unearned_fee: float = Field(..., ge=0)
+    exit_discount_rate: float = Field(..., ge=0, le=1)
+    settlement_amount: float = Field(..., ge=0)
+    savings: float = Field(..., ge=0)
+
+
+class AffordabilityCheck(BaseModel):
+    """ارزیابی توان بازپرداخت و اثر طرح بر کسری نقدینگی."""
+
+    affordable: bool
+    dscr: float = Field(..., ge=0, description="پوشش خدمات بدهی؛ بالاتر بهتر")
+    daily_obligation_share: float = Field(..., ge=0)
+    baseline_gap_days: int = Field(..., ge=0)
+    stressed_gap_days: int = Field(..., ge=0)
+    extra_gap_days: int = Field(..., ge=0)
+    warnings: list[str] = Field(default_factory=list)
+    blocking_reasons: list[str] = Field(default_factory=list)
+
+
+class OfferTier(BaseModel):
+    """یکی از سطوح پیشنهادی سقف اعتبار با ارزیابی توان بازپرداخت."""
+
+    tier: str
+    principal: float = Field(..., ge=0)
+    repayment_model: str
+    term_days: int = Field(..., ge=1)
+    fee_rate: float = Field(..., ge=0)
+    total_fee: float = Field(..., ge=0)
+    affordable: bool
+    dscr: float = Field(..., ge=0)
+    projected_completion: date
+    warnings: list[str] = Field(default_factory=list)
+
+
+class TieredPlanResponse(BaseModel):
+    """سه سطح پیشنهادی، به‌همراه طرح کامل و تسویه زودتر از موعد سطح منتخب."""
+
+    merchant_id: str
+    recommended_tier: str = Field(..., description="conservative|recommended|stretch|none")
+    base_limit: float = Field(..., ge=0)
+    affordable_principal: float = Field(..., ge=0, description="بیشترین مبلغی که در این مدت قابل بازپرداخت است")
+    tiers: list[OfferTier]
+    plan: RepaymentPlan
+    affordability: AffordabilityCheck
+    early_settlement: list[EarlySettlementOption]
+
+
+class RepaymentPlanRequest(MerchantTransactionBatch):
+    """درخواست طرح بازپرداخت برای مبلغ و مدت مشخص."""
+
+    amount: float | None = Field(default=None, ge=0)
+    term_days: int = Field(default=90, ge=7, le=730)
+    provider_id: str | None = None
+    start_date: date | None = None
+
+
+class AdvanceState(BaseModel):
+    """وضعیت یک اعتبار فعال برای پایش وصول."""
+
+    merchant_id: str
+    principal: float = Field(..., ge=0)
+    fee_rate: float = Field(default=0.0, ge=0)
+    repaid_to_date: float = Field(default=0.0, ge=0)
+    started_on: date
+    term_days: int = Field(..., ge=1, le=1095)
+    repayment_model: str = "revenue_share"
+    holdback_rate: float | None = Field(default=None, ge=0, le=1)
+
+
+class AdvanceProjectionRequest(MerchantTransactionBatch):
+    """درخواست پیش‌بینی وضعیت یک اعتبار فعال بر اساس تراکنش‌های اخیر."""
+
+    advance: AdvanceState
+    today: date | None = None
+
+
+class AdvanceProjection(BaseModel):
+    """پیش‌بینی زمان اتمام اعتبار فعال و هشدارهای زودهنگام."""
+
+    merchant_id: str
+    on_track: bool
+    at_risk: bool
+    collected_to_date: float = Field(..., ge=0)
+    outstanding: float = Field(..., ge=0)
+    expected_completion: date
+    projected_completion: date | None = None
+    days_off_schedule: int
+    recent_daily_revenue: float = Field(..., ge=0)
+    baseline_daily_revenue: float = Field(..., ge=0)
+    revenue_trend: float
+    signals: list[str] = Field(default_factory=list)
+
+
+class RepaymentPlanResponse(BaseModel):
+    """طرح بازپرداخت به‌همراه ارزیابی توان بازپرداخت و گزینه‌های تسویه زودتر."""
+
+    plan: RepaymentPlan
+    affordability: AffordabilityCheck
+    early_settlement: list[EarlySettlementOption]
