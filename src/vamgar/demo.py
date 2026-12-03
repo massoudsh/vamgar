@@ -22,8 +22,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from src.vamgar.aggregator import offers_for_decision
-from src.vamgar.cashflow import analyze_cash_gaps, build_sales_summary
-from src.vamgar.engine import score_merchant
+from src.vamgar.engine import evaluate_merchant as evaluate_merchant_pipeline
 from src.vamgar.schemas import CashGapAnalysis, CreditDecision, MerchantSalesSummary, Transaction
 
 @dataclass(frozen=True)
@@ -234,11 +233,8 @@ def build_portfolio(today: date | None = None, size: int = 8) -> list[DemoMercha
 def evaluate_merchant(
     merchant: DemoMerchant,
 ) -> tuple[MerchantSalesSummary, CashGapAnalysis, CreditDecision]:
-    """Run one demo merchant through the real summary → gap → decision pipeline."""
-    summary = build_sales_summary(merchant.merchant_id, merchant.transactions)
-    analysis = analyze_cash_gaps(merchant.merchant_id, merchant.transactions)
-    decision = score_merchant(summary, analysis)
-    return summary, analysis, decision
+    """Run one demo merchant through the shared summary → gap → decision pipeline."""
+    return evaluate_merchant_pipeline(merchant.merchant_id, merchant.transactions)
 
 
 def portfolio_snapshot(today: date | None = None, size: int = 8) -> dict:

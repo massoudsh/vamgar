@@ -262,10 +262,6 @@ const DEMO_TRANSACTIONS = [
   { timestamp: '2026-09-03T10:00:00', amount: -4000000, source: 'psp' },
 ];
 
-function demoMerchantOptions() {
-  return (demoSnapshots?.merchants || []).map(merchant => merchant.merchant_id);
-}
-
 function renderProviderCards(offers) {
   const list = $('#network-providers');
   list.replaceChildren();
@@ -551,7 +547,6 @@ $('#analysis-form').addEventListener('submit', event => {
   });
 });
 
-const RISK_CHIP = score => (score < 0.3 ? ['کم‌ریسک', 'ok'] : score < 0.6 ? ['ریسک متوسط', 'warn'] : ['پرریسک', 'bad']);
 
 $('#history-form').addEventListener('submit', event => {
   event.preventDefault();
@@ -566,7 +561,7 @@ $('#history-form').addEventListener('submit', event => {
       const row = document.createElement('tr');
       addCell(row, formatDateTime(record.created_at));
       const scoreCell = addCell(row, `${persianDigits(Number(record.risk_score).toFixed(2))} `);
-      const [label, tone] = RISK_CHIP(record.risk_score);
+      const [tone, label] = RISK_TONE(record.risk_score);
       const chip = document.createElement('span');
       chip.className = `chip ${tone}`;
       chip.textContent = label;

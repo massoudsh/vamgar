@@ -30,15 +30,13 @@ from datetime import date, timedelta
 from math import ceil
 from statistics import mean
 
-from src.vamgar.aggregator import PROVIDER_PROFILES, offers_for_decision
+from src.vamgar.aggregator import offers_for_decision
 from src.vamgar.cashflow import (
-    analyze_cash_gaps,
-    build_sales_summary,
     compute_running_balance,
     daily_net_cashflow,
     detect_cash_gaps,
 )
-from src.vamgar.engine import score_merchant
+from src.vamgar.engine import evaluate_merchant
 from src.vamgar.schemas import (
     AdvanceProjection,
     AdvanceProjectionRequest,
@@ -380,9 +378,7 @@ def build_tiers(
     """
     transactions = batch.transactions
     merchant_id = batch.merchant_id
-    summary = build_sales_summary(merchant_id, transactions)
-    analysis = analyze_cash_gaps(merchant_id, transactions)
-    decision = score_merchant(summary, analysis)
+    summary, analysis, decision = evaluate_merchant(merchant_id, transactions)
 
     provider = resolve_provider(decision, provider_id)
     fee_rate = provider.estimated_fee_rate if provider else DEFAULT_FEE_RATE

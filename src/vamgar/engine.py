@@ -89,8 +89,20 @@ def score_merchant(
     )
 
 
-def score_merchant_from_transactions(merchant_id: str, transactions: list[Transaction]) -> CreditDecision:
-    """پایپ‌لاین کامل: تراکنش خام مرچنت -> تحلیل cash gap + خلاصه فروش -> تصمیم اعتباری."""
+def evaluate_merchant(
+    merchant_id: str, transactions: list[Transaction]
+) -> tuple[MerchantSalesSummary, CashGapAnalysis, CreditDecision]:
+    """پایپ‌لاین کامل: خلاصه فروش + تحلیل cash gap + تصمیم.
+
+    تنها نقطه‌ای که این سه مرحله را به هم وصل می‌کند؛ ``score_merchant_from_transactions``،
+    aggregator، demo و repayment همه از همین‌جا رد می‌شوند تا محاسبه دوباره تکرار نشود.
+    """
     summary = build_sales_summary(merchant_id, transactions)
     gap_analysis = analyze_cash_gaps(merchant_id, transactions)
-    return score_merchant(summary, gap_analysis)
+    return summary, gap_analysis, score_merchant(summary, gap_analysis)
+
+
+def score_merchant_from_transactions(merchant_id: str, transactions: list[Transaction]) -> CreditDecision:
+    """پایپ‌لاین کامل: تراکنش خام مرچنت -> تحلیل cash gap + خلاصه فروش -> تصمیم اعتباری."""
+    _, _, decision = evaluate_merchant(merchant_id, transactions)
+    return decision

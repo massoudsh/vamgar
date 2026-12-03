@@ -4,7 +4,7 @@ import hashlib
 from datetime import date
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.staticfiles import StaticFiles
 
 from src.vamgar import storage
@@ -38,7 +38,6 @@ from src.vamgar.schemas import (
     MerchantSalesSummary,
     MerchantTransactionBatch,
     AggregatedCreditResponse,
-    RepaymentPlan,
     RepaymentPlanRequest,
     RepaymentPlanResponse,
     TieredPlanResponse,
@@ -238,7 +237,10 @@ async def score_from_xlsx(
     response_model=list[CreditDecisionRecord],
     dependencies=[Depends(require_api_key)],
 )
-def merchant_history(merchant_id: str, limit: int = 50) -> list[dict]:
+def merchant_history(
+    merchant_id: str,
+    limit: int = Query(50, ge=1, le=500, description="تعداد رکورد (۱ تا ۵۰۰)"),
+) -> list[dict]:
     """تاریخچه تصمیم‌های اعتباری ثبت‌شده یک مرچنت (جدیدترین اول)."""
     return storage.get_decision_history(merchant_id, limit)
 

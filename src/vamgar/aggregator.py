@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 
-from src.vamgar.cashflow import analyze_cash_gaps
 from src.vamgar.engine import score_merchant_from_transactions
 from src.vamgar.schemas import CreditDecision, ProviderOffer, Transaction
 
@@ -73,9 +72,3 @@ def aggregate_offers(merchant_id: str, transactions: list[Transaction]) -> tuple
     decision = score_merchant_from_transactions(merchant_id, transactions)
     return decision, offers_for_decision(decision)
 
-
-
-def aggregate_with_analysis(merchant_id: str, transactions: list[Transaction]):
-    """Return the provider ranking together with the cash-flow analysis used by scoring."""
-    decision, offers = aggregate_offers(merchant_id, transactions)
-    return decision, analyze_cash_gaps(merchant_id, transactions), offers

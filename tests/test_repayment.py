@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from src.vamgar.demo import build_portfolio, evaluate_merchant
+from src.vamgar.demo import build_portfolio
 from src.vamgar.repayment import (
     MAX_HOLDBACK_RATE,
     average_daily_revenue,

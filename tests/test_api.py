@@ -248,3 +248,12 @@ def test_dashboard_exposes_repayment_plan_view():
     for marker in ('id="view-plan"', 'id="plan-form"', 'id="plan-tiers"', 'id="plan-rows"',
                    'id="settle-rows"', 'id="monitor-signals"', 'data-view="plan"'):
         assert marker in page
+
+
+def test_history_limit_rejects_values_that_bypass_the_cap():
+    """SQLite treats a negative LIMIT as unlimited, so it must be rejected up front."""
+    for bad in (0, -1, -99, 501):
+        assert client.get(f"/merchants/anyone/history?limit={bad}").status_code == 422
+
+    assert client.get("/merchants/anyone/history?limit=500").status_code == 200
+    assert client.get("/merchants/anyone/history").status_code == 200
