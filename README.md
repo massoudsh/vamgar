@@ -73,12 +73,33 @@ vamgar/
 
 اگر `VAMGAR_API_KEYS` (کلیدهای مجاز، جدا شده با کاما) ست شده باشد، همه endpointها (به‌جز `/health`) به هدر `X-API-Key` معتبر نیاز دارند؛ در غیر این صورت سرویس در حالت توسعه محلی بدون احراز هویت کار می‌کند. **قبل از استقرار واقعی حتماً `VAMGAR_API_KEYS` را ست کن.** این لایه فعلاً چندمستأجری کامل (محدودسازی هر کلاینت فقط به مرچنت‌های خودش) را پیاده نمی‌کند.
 
-## اجرای محلی
+## اجرای محلی (بدون Docker)
+
+از ریشه‌ی پروژه، با همان مفسری که pip در آن نصب است (فرم `python -m` جلوی خطای `command not found: pip` و ناهم‌خوانی مفسرها را می‌گیرد):
 
 ```bash
-pip install -r requirements.txt
-uvicorn src.vamgar.main:app --reload
+python -m venv .venv
+source .venv/bin/activate        # ویندوز: .venv\Scripts\activate
+python -m pip install -r requirements.txt
+
+# حالت توسعه (auto-reload)
+python -m uvicorn src.vamgar.main:app --reload --port 8000
+
+# یا همان دستوری که container اجرا می‌کند
+python -m pip install gunicorn
+VAMGAR_DB_PATH=./vamgar.db \
+VAMGAR_API_KEYS=dev-key \
+gunicorn src.vamgar.main:app \
+  --worker-class uvicorn.workers.UvicornWorker \
+  --workers 1 --bind 0.0.0.0:8000
 ```
+
+سپس:
+- داشبورد: `http://127.0.0.1:8000/app/`
+- health: `http://127.0.0.1:8000/health`
+- مستندات API: `http://127.0.0.1:8000/docs`
+
+اگر `VAMGAR_API_KEYS` را ست کنی، همه‌ی endpointها به‌جز `/health` و `/demo/portfolio` هدر `X-API-Key` می‌خواهند.
 
 ### داشبورد
 
@@ -148,6 +169,24 @@ docker compose up -d --build
 - دیتابیس روی volume `/data` است (`VAMGAR_DB_PATH=/data/vamgar.db`) و با حذف container از بین نمی‌رود.
 - container با کاربر غیر-root (`uid 10001`) اجرا می‌شود و `HEALTHCHECK` روی `/health` تنظیم شده است.
 - اگر `.env` نسازی، Compose به‌خاطر `${VAMGAR_API_KEYS:?...}` با خطا متوقف می‌شود — این عمدی است تا سرویس بدون احراز هویت بالا نیاید.
+
+### بررسی سریع پس از اجرا (هر دو مسیر)
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8000/health          # 200
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8000/app/            # 200
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8000/demo/portfolio  # 200
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:8000/score \
+  -H 'Content-Type: application/json' \
+  -d '{"merchant_id":"m","monthly_revenue_avg":10000000,"revenue_volatility":0.1,"months_of_history":6}'   # 200 یا 401 بدون کلید
+```
+
+```bash
+docker compose ps          # وضعیت healthy
+docker compose logs -f     # لاگ Gunicorn
+docker compose down        # توقف (داده در volume می‌ماند)
+docker compose down -v     # توقف + حذف داده
+```
 
 ## وضعیت
 
