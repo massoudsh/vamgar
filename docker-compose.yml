@@ -1,8 +1,13 @@
+# Fixed project name so the generated container name stays predictable
+# (`vamgar-vamgar-1`) no matter which directory you clone into.
+# `container_name` is deliberately NOT set: a hardcoded name stops Compose from
+# recreating the service whenever a container with that name already exists.
+name: vamgar
+
 services:
   vamgar:
     build: .
     image: vamgar:local
-    container_name: vamgar
     restart: unless-stopped
     ports:
       - "8000:8000"

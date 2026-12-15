@@ -144,25 +144,46 @@ gunicorn src.vamgar.main:app \
 
 ## اجرا با Docker
 
-```bash
-docker build -t vamgar:local .
-docker run -d --name vamgar -p 8000:8000 \
-  -e VAMGAR_API_KEYS=your-long-random-key \
-  -v vamgar-data:/data \
-  vamgar:local
-```
+دو مسیر جایگزین‌اند؛ هم‌زمان اجرا نکن (هر دو پورت ۸۰۰۰ را می‌خواهند).
 
-یا با Compose (کلید را در `.env` کنار `docker-compose.yml` بگذار):
+**الف) Compose (پیشنهادی)** — کلید را در `.env` کنار `docker-compose.yml` بگذار:
 
 ```bash
 echo "VAMGAR_API_KEYS=$(openssl rand -hex 32)" > .env
 docker compose up -d --build
 ```
 
+**ب) `docker run` مستقیم:**
+
+```bash
+docker build -t vamgar:local .
+docker run -d --name vamgar-standalone -p 8000:8000 \
+  -e VAMGAR_API_KEYS=your-long-random-key \
+  -v vamgar-data:/data \
+  vamgar:local
+```
+
+نام container عمداً `vamgar-standalone` است تا با container ساخته‌شده توسط Compose (`vamgar-vamgar-1`) تداخل نکند.
+
 سپس:
 - داشبورد: `http://localhost:8000/app/`
 - health: `http://localhost:8000/health`
 - مستندات API: `http://localhost:8000/docs`
+
+### خطای «container name is already in use»
+
+```
+Error response from daemon: Conflict. The container name "/vamgar" is already in use
+```
+
+این خطا یعنی یک container قدیمی با همان نام مانده (مثلاً از اجرای قبلی با `docker run --name vamgar`، یا از نسخه‌ی قدیمی `docker-compose.yml` که `container_name` داشت). Compose فقط containerهای خودش را مدیریت می‌کند و container غریبه را برنمی‌دارد. یک‌بار پاکش کن:
+
+```bash
+docker rm -f vamgar            # حذف container قدیمی (داده در volume می‌ماند)
+docker compose up -d --build   # حالا بدون تعارض بالا می‌آید
+```
+
+اگر داده‌ی آن container را می‌خواهی، volume را پاک نکن؛ `docker rm -f` فقط container را حذف می‌کند. از این نسخه به بعد `container_name` در Compose تعریف نشده، پس این تعارض تکرار نمی‌شود.
 
 نکته‌ها:
 - ایمیج با Gunicorn + Uvicorn و **یک worker** اجرا می‌شود، چون SQLite فرض می‌کند فقط یک نویسنده دارد. برای scale افقی اول به PostgreSQL مهاجرت کن.

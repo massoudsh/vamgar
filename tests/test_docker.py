@@ -37,3 +37,14 @@ def test_compose_mounts_persistent_volume_and_requires_api_key():
     assert service["environment"]["VAMGAR_DB_PATH"] == "/data/vamgar.db"
     # The :? form makes compose fail fast when the key is missing.
     assert "${VAMGAR_API_KEYS:?" in service["environment"]["VAMGAR_API_KEYS"]
+
+
+def test_compose_does_not_pin_container_name():
+    compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text())
+    service = compose["services"]["vamgar"]
+
+    # A pinned container_name makes `up` fail with "name is already in use"
+    # whenever a container from an older run (or `docker run --name ...`)
+    # exists, because Compose will not adopt a container it does not own.
+    assert "container_name" not in service
+    assert compose["name"] == "vamgar"
