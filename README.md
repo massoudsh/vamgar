@@ -95,9 +95,11 @@ gunicorn src.vamgar.main:app \
 ```
 
 سپس:
-- داشبورد: `http://127.0.0.1:8000/app/`
+- داشبورد: `http://127.0.0.1:8000/app/` (یا فقط `http://127.0.0.1:8000/` — ریشه به داشبورد ریدایرکت می‌شود)
 - health: `http://127.0.0.1:8000/health`
 - مستندات API: `http://127.0.0.1:8000/docs`
+
+> `GET /` یک مسیر API نیست؛ درخواست مرورگر به `/app/` ریدایرکت می‌شود. اگر روی `/` پاسخ `{"detail":"Not Found"}` گرفتی، یعنی پروسه‌ای که در حال اجراست کد قدیمی را دارد — سرور را ری‌استارت کن.
 
 اگر `VAMGAR_API_KEYS` را ست کنی، همه‌ی endpointها به‌جز `/health` و `/demo/portfolio` هدر `X-API-Key` می‌خواهند.
 
@@ -166,7 +168,7 @@ docker run -d --name vamgar-standalone -p 8000:8000 \
 نام container عمداً `vamgar-standalone` است تا با container ساخته‌شده توسط Compose (`vamgar-vamgar-1`) تداخل نکند.
 
 سپس:
-- داشبورد: `http://localhost:8000/app/`
+- داشبورد: `http://localhost:8000/app/` (یا فقط `http://localhost:8000/`)
 - health: `http://localhost:8000/health`
 - مستندات API: `http://localhost:8000/docs`
 

@@ -5,6 +5,7 @@ from datetime import date
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from src.vamgar import storage
@@ -50,6 +51,12 @@ app = FastAPI(title="Vamgar", description="AI Merchant Credit & Working Capital 
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/", include_in_schema=False)
+def dashboard_redirect() -> RedirectResponse:
+    """`/` is not an API route; send the browser to the dashboard instead of 404."""
+    return RedirectResponse(url="/app/")
 
 
 @app.get("/demo/portfolio")

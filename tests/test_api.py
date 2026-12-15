@@ -119,6 +119,21 @@ def test_dashboard_is_served_as_rtl_persian_page():
     assert client.get("/app/styles.css").status_code == 200
 
 
+def test_root_redirects_to_dashboard_instead_of_404():
+    """Opening the bare host in a browser must land on the UI, not {"detail":"Not Found"}."""
+    response = client.get("/", follow_redirects=False)
+
+    assert response.status_code in (307, 308)
+    assert response.headers["location"] == "/app/"
+
+
+def test_mount_without_trailing_slash_redirects_to_dashboard():
+    response = client.get("/app", follow_redirects=False)
+
+    assert response.status_code in (307, 308)
+    assert response.headers["location"].endswith("/app/")
+
+
 def test_dashboard_analysis_payload_returns_gap_events():
     transactions = [
         {"merchant_id": "m-ui", "timestamp": "2026-09-01T10:00:00", "amount": 8000000, "source": "pos"},
